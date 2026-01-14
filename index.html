@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Auto-Draft Documents from Transcripts</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0a0a;
+            --bg-secondary: #111111;
+            --bg-tertiary: #1a1a1a;
+            --text-primary: #f5f5f5;
+            --text-secondary: #888888;
+            --text-muted: #555555;
+            --accent-gold: #d4a853;
+            --accent-teal: #4ecdc4;
+            --accent-coral: #e07a5f;
+            --accent-violet: #9d8cff;
+            --accent-emerald: #50c878;
+            --accent-rose: #e8a0a0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+
+        /* Navigation Sidebar */
+        .nav-sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: 280px;
+            height: 100vh;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--bg-tertiary);
+            padding: 40px 24px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .nav-title {
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            margin-bottom: 32px;
+        }
+
+        .nav-chapters {
+            list-style: none;
+            flex: 1;
+        }
+
+        .nav-chapter {
+            margin-bottom: 8px;
+        }
+
+        .nav-chapter-btn {
+            background: none;
+            border: none;
+            color: var(--text-secondary);
+            font-size: 14px;
+            font-weight: 400;
+            padding: 12px 16px;
+            width: 100%;
+            text-align: left;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .nav-chapter-btn:hover {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+        }
+
+        .nav-chapter-btn.active {
+            background: var(--bg-tertiary);
+            color: var(--accent-gold);
+        }
+
+        .nav-chapter-num {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            min-width: 20px;
+        }
+
+        .nav-chapter-btn.active .nav-chapter-num {
+            color: var(--accent-gold);
+        }
+
+        /* Slide Counter */
+        .slide-counter {
+            position: fixed;
+            top: 32px;
+            right: 40px;
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            z-index: 100;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .slide-counter span {
+            color: var(--text-primary);
+        }
+
+        /* Main Content Area */
+        .slides-container {
+            margin-left: 280px;
+            height: 100vh;
+            width: calc(100vw - 280px);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .slide {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 60px 80px;
+            opacity: 0;
+            visibility: hidden;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+
+        .slide.active {
+            opacity: 1;
+            visibility: visible;
+        }
+
+        .slide-content {
+            max-width: 1200px;
+            width: 100%;
+            text-align: center;
+        }
+
+        /* Typography */
+        h1 {
+            font-size: 64px;
+            font-weight: 300;
+            line-height: 1.1;
+            letter-spacing: -2px;
+            margin-bottom: 24px;
+        }
+
+        h2 {
+            font-size: 48px;
+            font-weight: 300;
+            line-height: 1.2;
+            letter-spacing: -1px;
+            margin-bottom: 20px;
+        }
+
+        h3 {
+            font-size: 32px;
+            font-weight: 400;
+            line-height: 1.3;
+            margin-bottom: 16px;
+        }
+
+        .subtitle {
+            font-size: 20px;
+            color: var(--text-secondary);
+            font-weight: 400;
+            max-width: 600px;
+            margin: 0 auto;
+            line-height: 1.6;
+        }
+
+        .accent-gold { color: var(--accent-gold); }
+        .accent-teal { color: var(--accent-teal); }
+        .accent-coral { color: var(--accent-coral); }
+        .accent-violet { color: var(--accent-violet); }
+        .accent-emerald { color: var(--accent-emerald); }
+        .accent-rose { color: var(--accent-rose); }
+
+        /* Flow Diagram */
+        .flow-diagram {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 40px;
+            margin: 60px 0;
+        }
+
+        .flow-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .flow-icon {
+            width: 100px;
+            height: 100px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--bg-tertiary);
+        }
+
+        .flow-label {
+            font-size: 14px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .flow-arrow {
+            font-size: 32px;
+            color: var(--text-muted);
+        }
+
+        /* Roadmap Visual - New Design */
+        .roadmap-visual {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 80px;
+            margin: 60px 0;
+            position: relative;
+            padding: 0 40px;
+        }
+
+        .roadmap-line {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 55%;
+            height: 2px;
+            background: linear-gradient(90deg, var(--accent-teal), var(--accent-violet), var(--accent-coral));
+            z-index: 0;
+        }
+
+        .roadmap-step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            z-index: 1;
+            flex: 1;
+        }
+
+        .roadmap-circle {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            background: var(--bg-primary);
+            border: 3px solid;
+            position: relative;
+        }
+
+        .roadmap-circle::after {
+            content: attr(data-step);
+            position: absolute;
+            top: -12px;
+            right: -12px;
+            width: 32px;
+            height: 32px;
+            background: var(--bg-primary);
+            border-radius: 50%;
+            font-size: 14px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .roadmap-step:nth-child(2) .roadmap-circle { border-color: var(--accent-teal); }
+        .roadmap-step:nth-child(2) .roadmap-circle::after { color: var(--accent-teal); }
+        .roadmap-step:nth-child(3) .roadmap-circle { border-color: var(--accent-violet); }
+        .roadmap-step:nth-child(3) .roadmap-circle::after { color: var(--accent-violet); }
+        .roadmap-step:nth-child(4) .roadmap-circle { border-color: var(--accent-coral); }
+        .roadmap-step:nth-child(4) .roadmap-circle::after { color: var(--accent-coral); }
+
+        .roadmap-label {
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        /* Prompt Container */
+        .prompt-container {
+            background: var(--bg-secondary);
+            border: 1px solid var(--bg-tertiary);
+            border-radius: 16px;
+            padding: 32px;
+            text-align: left;
+            max-width: 1000px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .prompt-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 24px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid var(--bg-tertiary);
+        }
+
+        .prompt-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--accent-gold);
+        }
+
+        .prompt-label {
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--text-muted);
+        }
+
+        .prompt-text {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 14px;
+            line-height: 1.8;
+            color: var(--text-secondary);
+            white-space: pre-wrap;
+        }
+
+        .prompt-highlight {
+            color: var(--accent-gold);
+        }
+
+        .prompt-section {
+            color: var(--accent-teal);
+            font-weight: 500;
+        }
+
+        .prompt-keyword {
+            color: var(--accent-violet);
+        }
+
+        /* Large Prompt Container */
+        .prompt-container.large {
+            max-height: calc(100vh - 160px);
+            overflow-y: auto;
+            padding: 24px;
+        }
+
+        .prompt-container.large .prompt-text {
+            font-size: 12px;
+            line-height: 1.7;
+        }
+
+        .prompt-container.large::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .prompt-container.large::-webkit-scrollbar-track {
+            background: var(--bg-tertiary);
+            border-radius: 3px;
+        }
+
+        .prompt-container.large::-webkit-scrollbar-thumb {
+            background: var(--text-muted);
+            border-radius: 3px;
+        }
+
+        /* WWH Framework - Visual Redesign */
+        .wwh-visual {
+            display: flex;
+            gap: 60px;
+            justify-content: center;
+            align-items: center;
+            margin: 60px 0;
+        }
+
+        .wwh-circle {
+            width: 200px;
+            height: 200px;
+            border-radius: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-secondary);
+            border: 3px solid var(--accent-emerald);
+            position: relative;
+        }
+
+        .wwh-letter-large {
+            font-size: 72px;
+            font-weight: 700;
+            color: var(--accent-emerald);
+            line-height: 1;
+        }
+
+        .wwh-word-label {
+            font-size: 18px;
+            font-weight: 500;
+            color: var(--text-primary);
+            margin-top: 8px;
+        }
+
+        .wwh-connector {
+            font-size: 32px;
+            color: var(--text-muted);
+        }
+
+        /* Ingredients Visual - Aligned */
+        .ingredients-container {
+            display: flex;
+            gap: 24px;
+            justify-content: center;
+            align-items: center;
+            margin: 60px 0;
+        }
+
+        .ingredient {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .ingredient-icon {
+            width: 120px;
+            height: 120px;
+            border-radius: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 48px;
+            background: var(--bg-secondary);
+            border: 2px solid var(--bg-tertiary);
+            transition: all 0.3s ease;
+        }
+
+        .ingredient-label {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            text-align: center;
+            max-width: 120px;
+        }
+
+        .math-symbol {
+            font-size: 32px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            height: 120px;
+        }
+
+        .result-icon {
+            width: 140px;
+            height: 140px;
+            border: 2px solid var(--accent-gold);
+        }
+
+        /* Two Skills - Minimal */
+        .skills-minimal {
+            display: flex;
+            gap: 80px;
+            justify-content: center;
+            align-items: center;
+            margin: 80px 0;
+        }
+
+        .skill-minimal {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 24px;
+        }
+
+        .skill-icon-large {
+            width: 140px;
+            height: 140px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 64px;
+            background: var(--bg-secondary);
+            border: 3px solid var(--accent-gold);
+        }
+
+        .skill-name {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        /* Extraction Visual */
+        .extract-visual {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 32px;
+            margin: 60px 0;
+        }
+
+        .extract-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .extract-icon {
+            width: 90px;
+            height: 90px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 36px;
+            background: var(--bg-secondary);
+            border: 2px solid var(--accent-teal);
+        }
+
+        .extract-label {
+            font-size: 14px;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        /* Demo Reminder */
+        .demo-container {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 40px;
+        }
+
+        .claude-logo {
+            width: 120px;
+            height: 120px;
+            border-radius: 24px;
+            background: linear-gradient(135deg, #d97757 0%, #c96442 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .claude-logo::before {
+            content: '';
+            width: 60px;
+            height: 60px;
+            background: rgba(255,255,255,0.95);
+            border-radius: 50%;
+        }
+
+        .demo-text {
+            font-size: 28px;
+            font-weight: 400;
+            color: var(--text-primary);
+            text-align: center;
+            line-height: 1.5;
+        }
+
+        .demo-subtext {
+            font-size: 18px;
+            color: var(--text-secondary);
+        }
+
+        /* Recap Visual - Redesigned */
+        .recap-visual {
+            display: flex;
+            flex-direction: column;
+            gap: 32px;
+            max-width: 900px;
+            margin: 40px auto;
+        }
+
+        .recap-row {
+            display: flex;
+            align-items: center;
+            gap: 32px;
+        }
+
+        .recap-icon-box {
+            width: 100px;
+            height: 100px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            background: var(--bg-secondary);
+            flex-shrink: 0;
+        }
+
+        .recap-content {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 24px;
+        }
+
+        .recap-number {
+            font-size: 48px;
+            font-weight: 700;
+            min-width: 60px;
+        }
+
+        .recap-word {
+            font-size: 28px;
+            font-weight: 500;
+            color: var(--text-primary);
+        }
+
+        .recap-arrow {
+            font-size: 24px;
+            color: var(--text-muted);
+        }
+
+        .recap-result {
+            font-size: 18px;
+            color: var(--text-secondary);
+        }
+
+        /* Animation Classes */
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .slide.active .animate-in {
+            animation: fadeInUp 0.6s ease forwards;
+        }
+
+        .delay-1 { animation-delay: 0.1s; opacity: 0; }
+        .delay-2 { animation-delay: 0.2s; opacity: 0; }
+        .delay-3 { animation-delay: 0.3s; opacity: 0; }
+        .delay-4 { animation-delay: 0.4s; opacity: 0; }
+        .delay-5 { animation-delay: 0.5s; opacity: 0; }
+
+        /* Keyboard hint */
+        .keyboard-hint {
+            position: fixed;
+            bottom: 24px;
+            right: 40px;
+            font-size: 12px;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .key {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            background: var(--bg-tertiary);
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        /* Center visual helper */
+        .centered-visual {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation Sidebar -->
+    <nav class="nav-sidebar">
+        <div class="nav-title">Chapters</div>
+        <ul class="nav-chapters" id="chapterNav">
+            <li class="nav-chapter">
+                <button class="nav-chapter-btn active" data-chapter="1">
+                    <span class="nav-chapter-num">01</span>
+                    The Opportunity
+                </button>
+            </li>
+            <li class="nav-chapter">
+                <button class="nav-chapter-btn" data-chapter="2">
+                    <span class="nav-chapter-num">02</span>
+                    The Process
+                </button>
+            </li>
+            <li class="nav-chapter">
+                <button class="nav-chapter-btn" data-chapter="3">
+                    <span class="nav-chapter-num">03</span>
+                    Reverse-Engineer
+                </button>
+            </li>
+            <li class="nav-chapter">
+                <button class="nav-chapter-btn" data-chapter="4">
+                    <span class="nav-chapter-num">04</span>
+                    Create a Skill
+                </button>
+            </li>
+            <li class="nav-chapter">
+                <button class="nav-chapter-btn" data-chapter="5">
+                    <span class="nav-chapter-num">05</span>
+                    Build the Project
+                </button>
+            </li>
+            <li class="nav-chapter">
+                <button class="nav-chapter-btn" data-chapter="6">
+                    <span class="nav-chapter-num">06</span>
+                    WWH Framework
+                </button>
+            </li>
+            <li class="nav-chapter">
+                <button class="nav-chapter-btn" data-chapter="7">
+                    <span class="nav-chapter-num">07</span>
+                    Supercharge
+                </button>
+            </li>
+            <li class="nav-chapter">
+                <button class="nav-chapter-btn" data-chapter="8">
+                    <span class="nav-chapter-num">08</span>
+                    Test & Iterate
+                </button>
+            </li>
+            <li class="nav-chapter">
+                <button class="nav-chapter-btn" data-chapter="9">
+                    <span class="nav-chapter-num">09</span>
+                    Recap
+                </button>
+            </li>
+        </ul>
+    </nav>
+
+    <!-- Slide Counter -->
+    <div class="slide-counter">
+        <span id="currentSlide">1</span>/<span id="totalSlides">19</span>
+    </div>
+
+    <!-- Keyboard Hint -->
+    <div class="keyboard-hint">
+        <span class="key">←</span>
+        <span class="key">→</span>
+        to navigate
+    </div>
+
+    <!-- Slides Container -->
+    <div class="slides-container">
+        
+        <!-- CHAPTER 1: THE OPPORTUNITY -->
+        <!-- Slide 1 -->
+        <div class="slide active" data-chapter="1">
+            <div class="slide-content centered-visual">
+                <p class="subtitle animate-in" style="margin-bottom: 20px;">This is what I call</p>
+                <h1 class="animate-in delay-1">Low-Hanging Fruit<br><span class="accent-gold">Automation</span></h1>
+            </div>
+        </div>
+
+        <!-- Slide 2 -->
+        <div class="slide" data-chapter="1">
+            <div class="slide-content centered-visual">
+                <h2 class="animate-in">This works for</h2>
+                <div class="flow-diagram animate-in delay-2" style="flex-wrap: wrap; gap: 24px; margin-top: 40px;">
+                    <div class="flow-item">
+                        <div class="flow-icon" style="border-color: var(--accent-gold);">📄</div>
+                        <span class="flow-label">Proposals</span>
+                    </div>
+                    <div class="flow-item">
+                        <div class="flow-icon">📝</div>
+                        <span class="flow-label">Contracts</span>
+                    </div>
+                    <div class="flow-item">
+                        <div class="flow-icon">📋</div>
+                        <span class="flow-label">SOPs</span>
+                    </div>
+                    <div class="flow-item">
+                        <div class="flow-icon">✉️</div>
+                        <span class="flow-label">Follow-ups</span>
+                    </div>
+                    <div class="flow-item">
+                        <div class="flow-icon">📊</div>
+                        <span class="flow-label">Reports</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CHAPTER 2: THE PROCESS -->
+        <!-- Slide 3 -->
+        <div class="slide" data-chapter="2">
+            <div class="slide-content centered-visual">
+                <h2 class="animate-in" style="margin-bottom: 40px;">The <span class="accent-gold">Roadmap</span></h2>
+                
+                <div class="roadmap-visual animate-in delay-2">
+                    <div class="roadmap-line"></div>
+                    <div class="roadmap-step">
+                        <div class="roadmap-circle" data-step="1" style="border-color: var(--accent-teal);">🔍</div>
+                        <span class="roadmap-label" style="color: var(--accent-teal);">Reverse-Engineer</span>
+                    </div>
+                    <div class="roadmap-step">
+                        <div class="roadmap-circle" data-step="2" style="border-color: var(--accent-violet);">⚙️</div>
+                        <span class="roadmap-label" style="color: var(--accent-violet);">Create Skill</span>
+                    </div>
+                    <div class="roadmap-step">
+                        <div class="roadmap-circle" data-step="3" style="border-color: var(--accent-coral);">🚀</div>
+                        <span class="roadmap-label" style="color: var(--accent-coral);">Build Project</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CHAPTER 3: REVERSE-ENGINEER -->
+        <!-- Slide 4 -->
+        <div class="slide" data-chapter="3">
+            <div class="slide-content centered-visual">
+                <p class="subtitle animate-in" style="margin-bottom: 16px;">Step 1</p>
+                <h1 class="animate-in delay-1">Start with what<br>already <span class="accent-teal">looks good</span></h1>
+            </div>
+        </div>
+
+        <!-- Slide 5 -->
+        <div class="slide" data-chapter="3">
+            <div class="slide-content centered-visual">
+                <h2 class="animate-in" style="margin-bottom: 40px;">What we're extracting</h2>
+                
+                <div class="extract-visual animate-in delay-2">
+                    <div class="extract-item">
+                        <div class="extract-icon">🏗️</div>
+                        <span class="extract-label">Structure</span>
+                    </div>
+                    <div class="extract-item">
+                        <div class="extract-icon">🎨</div>
+                        <span class="extract-label">Styling</span>
+                    </div>
+                    <div class="extract-item">
+                        <div class="extract-icon">🔤</div>
+                        <span class="extract-label">Fonts</span>
+                    </div>
+                    <div class="extract-item">
+                        <div class="extract-icon">🎯</div>
+                        <span class="extract-label">Spacing</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 6: Prompt 1 -->
+        <div class="slide" data-chapter="3">
+            <div class="slide-content">
+                <div class="prompt-container animate-in">
+                    <div class="prompt-header">
+                        <div class="prompt-dot" style="background: var(--accent-teal);"></div>
+                        <span class="prompt-label">Prompt — Reverse Engineer</span>
+                    </div>
+                    <div class="prompt-text">I want you to <span class="prompt-highlight">methodically reverse-engineer</span> this file 
+so I can teach a future AI to recreate documents 
+just like it.
+
+<span class="prompt-section">Extract everything:</span>
+• Structure
+• Styling  
+• Colors
+• Fonts
+• Logos
+• Spacing
+
+Everything needed for a <span class="prompt-highlight">pixel-perfect match</span>.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CHAPTER 4: CREATE A SKILL -->
+        <!-- Slide 7 -->
+        <div class="slide" data-chapter="4">
+            <div class="slide-content centered-visual">
+                <p class="subtitle animate-in" style="margin-bottom: 16px;">Step 2</p>
+                <h1 class="animate-in delay-1">Lock it in<br><span class="accent-violet">permanently</span></h1>
+            </div>
+        </div>
+
+        <!-- Slide 8: Prompt 2 -->
+        <div class="slide" data-chapter="4">
+            <div class="slide-content">
+                <div class="prompt-container animate-in">
+                    <div class="prompt-header">
+                        <div class="prompt-dot" style="background: var(--accent-violet);"></div>
+                        <span class="prompt-label">Prompt — Create Skill</span>
+                    </div>
+                    <div class="prompt-text">Now take <span class="prompt-highlight">everything you learned</span> about this document 
+and create a skill using the <span class="prompt-keyword">skills-creator skill</span>.
+
+When this skill is called, the output should match 
+the original document styling perfectly —
+
+a <span class="prompt-highlight">pixel-for-pixel</span> match.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CHAPTER 5: BUILD THE PROJECT -->
+        <!-- Slide 10 -->
+        <div class="slide" data-chapter="5">
+            <div class="slide-content centered-visual">
+                <p class="subtitle animate-in" style="margin-bottom: 16px;">Step 3</p>
+                <h1 class="animate-in delay-1">Bring it<br><span class="accent-coral">all together</span></h1>
+            </div>
+        </div>
+
+        <!-- Slide 11 -->
+        <div class="slide" data-chapter="5">
+            <div class="slide-content centered-visual">
+                <h2 class="animate-in" style="margin-bottom: 40px;">You need <span class="accent-coral">three</span> things</h2>
+                
+                <div class="ingredients-container animate-in delay-2">
+                    <div class="ingredient">
+                        <div class="ingredient-icon" style="border-color: var(--accent-coral);">📂</div>
+                        <span class="ingredient-label">Reference<br>Documents</span>
+                    </div>
+                    <div class="math-symbol">+</div>
+                    <div class="ingredient">
+                        <div class="ingredient-icon">💬</div>
+                        <span class="ingredient-label">System<br>Prompt</span>
+                    </div>
+                    <div class="math-symbol">+</div>
+                    <div class="ingredient">
+                        <div class="ingredient-icon" style="border-color: var(--accent-violet);">⚙️</div>
+                        <span class="ingredient-label">Your<br>Skill</span>
+                    </div>
+                    <div class="math-symbol">=</div>
+                    <div class="ingredient">
+                        <div class="ingredient-icon result-icon" style="font-size: 56px;">🚀</div>
+                        <span class="ingredient-label" style="color: var(--accent-gold);">Document<br>Generator</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CHAPTER 6: WWH FRAMEWORK -->
+        <!-- Slide 12 -->
+        <div class="slide" data-chapter="6">
+            <div class="slide-content centered-visual">
+                <p class="subtitle animate-in" style="margin-bottom: 16px;">Writing the System Prompt</p>
+                <h1 class="animate-in delay-1">The <span class="accent-emerald">WWH</span> Framework</h1>
+            </div>
+        </div>
+
+        <!-- Slide 13 -->
+        <div class="slide" data-chapter="6">
+            <div class="slide-content centered-visual">
+                <div class="wwh-visual animate-in">
+                    <div class="wwh-circle">
+                        <div class="wwh-letter-large">W</div>
+                        <div class="wwh-word-label">What</div>
+                    </div>
+                    <div class="wwh-connector">+</div>
+                    <div class="wwh-circle">
+                        <div class="wwh-letter-large">W</div>
+                        <div class="wwh-word-label">Why</div>
+                    </div>
+                    <div class="wwh-connector">+</div>
+                    <div class="wwh-circle">
+                        <div class="wwh-letter-large">H</div>
+                        <div class="wwh-word-label">How</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 14: Full Starting System Prompt -->
+        <div class="slide" data-chapter="6">
+            <div class="slide-content">
+                <div class="prompt-container large animate-in">
+                    <div class="prompt-header">
+                        <div class="prompt-dot" style="background: var(--accent-emerald);"></div>
+                        <span class="prompt-label">Starting System Prompt</span>
+                    </div>
+                    <div class="prompt-text" style="font-size: 13px; line-height: 1.75;">You are an <span class="prompt-highlight">expert proposal writer</span>. Your task is to take a meeting transcript and automatically draft a proposal. Before writing, review the preferred output structure below. Reference the example proposals in your knowledge base to match our tone. Then use the <span class="prompt-keyword">Claude skill-(x)</span> to ensure the formatting is pixel-perfect.
+
+Below are our primary offerings, so make sure what you're including in the proposal maps to one of these core offerings. I'll include a more detailed markdown file in your knowledge base with the offerings for reference.
+
+<span class="prompt-section">Coaching (AI Learning Partnership):</span> Hands-on "done with you" AI coaching where clients learn by building custom AI solutions during 2-hour sessions, with packages ranging from 4 sessions ($9,000) to 12 sessions ($25,000) on a weekly or bi-weekly basis.
+
+<span class="prompt-section">Builds (Custom AI Solutions):</span> Full-service "done for you" AI implementation where Gradient Labs handles all development, integration, deployment, and team training with custom pricing based on project scope and a 60-day performance guarantee.
+
+<span class="prompt-keyword">#Proposal Structure:</span>
+1. <span class="prompt-highlight">Opening Context</span> - Acknowledge what was discussed, frame the problem
+2. <span class="prompt-highlight">Proposed Approach</span> - What you're offering, how it's structured, what's included
+3. <span class="prompt-highlight">How We Work Together</span> - Format, cadence, what collaboration looks like
+4. <span class="prompt-highlight">Expected Outcomes</span> - What they'll walk away with
+5. <span class="prompt-highlight">Investment & Terms</span> - Pricing and payment details
+6. <span class="prompt-highlight">Next Steps</span> - Clear actions to move forward, timeline/expiration
+
+Output format should be a <span class="prompt-keyword">.docx file</span> that's a pixel perfect match to our proposal style and aesthetic.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CHAPTER 7: SUPERCHARGE -->
+        <!-- Slide 15 -->
+        <div class="slide" data-chapter="7">
+            <div class="slide-content centered-visual">
+                <p class="subtitle animate-in" style="margin-bottom: 16px;">Make it better</p>
+                <h1 class="animate-in delay-1"><span class="accent-rose">Supercharge</span><br>Your Prompt</h1>
+            </div>
+        </div>
+
+        <!-- Slide 16: Claude Prompt Improver Demo Reminder -->
+        <div class="slide" data-chapter="7">
+            <div class="slide-content centered-visual">
+                <div class="demo-container animate-in">
+                    <img src="claude.png" alt="Claude Logo" style="width: 120px; height: 120px; border-radius: 24px;">
+                    <div class="demo-text"><span class="accent-rose">Anthropic Console</span></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Slide 17: Full Improved System Prompt -->
+        <div class="slide" data-chapter="7">
+            <div class="slide-content">
+                <div class="prompt-container large animate-in" style="max-width: 1100px;">
+                    <div class="prompt-header">
+                        <div class="prompt-dot" style="background: var(--accent-rose);"></div>
+                        <span class="prompt-label">Improved System Prompt</span>
+                    </div>
+                    <div class="prompt-text" style="font-size: 13px; line-height: 1.75;">You are an <span class="prompt-highlight">expert proposal writer for Gradient Labs</span>, a company specializing in AI coaching and custom AI solutions. Your task is to analyze a meeting transcript provided by the user and draft a professional proposal that matches the company's established tone, style, and structure perfectly.
+
+In your knowledge base for reference there are previous proposals that demonstrate the tone and writing style you should emulate.
+
+Additionally, there's a detailed description of Gradient Labs' offerings that you can reference when crafting the proposal as well.
+
+<span class="prompt-section">**Core Offerings Overview:**</span>
+
+Gradient Labs provides two primary service offerings:
+
+1. <span class="prompt-keyword">**Coaching (AI Learning Partnership)**</span>: Hands-on "done with you" AI coaching where clients learn by building custom AI solutions during 2-hour sessions, with packages ranging from 4 sessions ($9,000) to 12 sessions ($25,000) on a weekly or bi-weekly basis.
+
+2. <span class="prompt-keyword">**Builds (Custom AI Solutions)**</span>: Full-service "done for you" AI implementation where Gradient Labs handles all development, integration, deployment, and team training with custom pricing based on project scope and a 60-day performance guarantee.
+
+<span class="prompt-section">**Required Proposal Structure:**</span>
+
+Your proposal must follow this exact structure:
+
+1. <span class="prompt-highlight">**Opening Context**</span> - Acknowledge what was discussed in the meeting, frame the client's problem or opportunity, and demonstrate understanding of their situation.
+2. <span class="prompt-highlight">**Proposed Approach**</span> - Clearly articulate what you're offering, how it's structured, what's included, and which of the two core offerings (Coaching or Builds) this maps to.
+3. <span class="prompt-highlight">**How We Work Together**</span> - Describe the format, cadence, collaboration model, and what the client can expect from the working relationship.
+4. <span class="prompt-highlight">**Expected Outcomes**</span> - Specify concrete deliverables and results the client will walk away with.
+5. <span class="prompt-highlight">**Investment & Terms**</span> - Provide clear pricing information and payment details.
+6. <span class="prompt-highlight">**Next Steps**</span> - Outline clear actions to move forward, including timeline and any expiration date for the proposal.
+
+<span class="prompt-section">**Instructions for Drafting:**</span>
+
+Before writing the proposal, use your scratchpad to:
+- Extract key information from the meeting transcript (client's needs, pain points, goals, budget discussions, timeline)
+- Determine which core offering(s) best fit the client's needs
+- Identify the appropriate tone from the reference proposals
+- Note any specific details or commitments mentioned in the meeting
+
+<span class="prompt-keyword">&lt;scratchpad&gt;</span>
+[Analyze the meeting transcript here]
+- Key client needs and pain points:
+- Goals discussed:
+- Budget/timeline mentioned:
+- Best fit offering (Coaching, Builds, or hybrid):
+- Tone observations from reference proposals:
+- Specific commitments or details to include:
+<span class="prompt-keyword">&lt;/scratchpad&gt;</span>
+
+Now draft the proposal following the required structure. Ensure that:
+- The tone matches the reference proposals (professional yet approachable, consultative, confident)
+- All proposed solutions map clearly to one or both of the core offerings
+- Pricing aligns with the standard packages or is clearly justified if custom
+- The language is clear, concise, and action-oriented
+- You maintain consistency with how Gradient Labs presents itself in the reference materials
+
+<span class="prompt-section">**Formatting Requirements:**</span>
+- Use the dedicated <span class="prompt-keyword">Claude skill-(x)</span> for formatting the document to ensure it matches the proposal style in a pixel for pixel perfect match.
+
+Your final output should be the complete proposal in a <span class="prompt-keyword">.docx file</span>, with proper section breaks and professional styling. Do not include your scratchpad analysis in the final output - only provide the polished proposal itself.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CHAPTER 8: TEST & ITERATE -->
+        <!-- Slide 18 -->
+        <div class="slide" data-chapter="8">
+            <div class="slide-content centered-visual">
+                <p class="subtitle animate-in" style="margin-bottom: 16px;">Now comes the real work</p>
+                <h1 class="animate-in delay-1">Test &<br><span class="accent-gold">Iterate</span></h1>
+            </div>
+        </div>
+
+        <!-- Slide 19 -->
+        <div class="slide" data-chapter="8">
+            <div class="slide-content centered-visual">
+                <h2 class="animate-in" style="margin-bottom: 48px;">With persistence, AI meets <span class="accent-gold">human quality</span></h2>
+
+                <!-- Convergence Visual -->
+                <div class="animate-in delay-1" style="position: relative; width: 700px; height: 300px; margin: 0 auto;">
+                    <!-- SVG Lines - both start at x=95, converge at x=650 -->
+                    <svg width="700" height="300" style="position: absolute; top: 0; left: 0;">
+                        <!-- Human line (starts high at y=80, converges to y=122) -->
+                        <path d="M 95 80 C 200 82, 400 95, 650 122"
+                              stroke="var(--accent-teal)"
+                              stroke-width="3"
+                              fill="none"
+                              stroke-linecap="round"/>
+                        <!-- AI line (starts low at y=220, curves up to converge at y=122) -->
+                        <path d="M 95 220 C 200 210, 400 170, 650 122"
+                              stroke="var(--accent-violet)"
+                              stroke-width="3"
+                              fill="none"
+                              stroke-linecap="round"/>
+                        <!-- Convergence point glow -->
+                        <circle cx="650" cy="122" r="8" fill="var(--accent-gold)" opacity="0.8"/>
+                        <circle cx="650" cy="122" r="16" fill="var(--accent-gold)" opacity="0.2"/>
+                    </svg>
+
+                    <!-- Labels - right-aligned within fixed width, so both end at same x position -->
+                    <div style="position: absolute; left: 15px; width: 75px; top: 72px; font-size: 14px; font-weight: 600; color: var(--accent-teal); text-align: right;">Human</div>
+                    <div style="position: absolute; left: 15px; width: 75px; top: 212px; font-size: 14px; font-weight: 600; color: var(--accent-violet); text-align: right;">AI</div>
+
+                    <!-- X-axis labels -->
+                    <div style="position: absolute; left: 85px; bottom: 20px; font-size: 12px; color: var(--text-muted);">Start</div>
+                    <div style="position: absolute; left: 340px; bottom: 20px; font-size: 12px; color: var(--text-muted);">Iterations</div>
+                    <div style="position: absolute; right: 30px; bottom: 20px; font-size: 12px; color: var(--accent-gold);">Convergence</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CHAPTER 9: RECAP -->
+        <!-- Slide 20 -->
+        <div class="slide" data-chapter="9">
+            <div class="slide-content centered-visual">
+                <h2 class="animate-in" style="margin-bottom: 60px;"><span class="accent-gold">Three</span> Steps to Auto-Draft</h2>
+
+                <!-- Three Steps - Minimal -->
+                <div class="animate-in delay-1" style="display: flex; gap: 80px; justify-content: center; align-items: flex-start;">
+                    <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+                        <div style="width: 80px; height: 80px; border-radius: 50%; border: 3px solid var(--accent-teal); display: flex; align-items: center; justify-content: center; font-size: 32px; background: var(--bg-secondary);">🔍</div>
+                        <div style="font-size: 16px; font-weight: 600; color: var(--accent-teal);">Reverse-Engineer</div>
+                    </div>
+                    <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+                        <div style="width: 80px; height: 80px; border-radius: 50%; border: 3px solid var(--accent-violet); display: flex; align-items: center; justify-content: center; font-size: 32px; background: var(--bg-secondary);">⚙️</div>
+                        <div style="font-size: 16px; font-weight: 600; color: var(--accent-violet);">Create Skill</div>
+                    </div>
+                    <div style="display: flex; flex-direction: column; align-items: center; gap: 16px;">
+                        <div style="width: 80px; height: 80px; border-radius: 50%; border: 3px solid var(--accent-coral); display: flex; align-items: center; justify-content: center; font-size: 32px; background: var(--bg-secondary);">🚀</div>
+                        <div style="font-size: 16px; font-weight: 600; color: var(--accent-coral);">Build Project</div>
+                    </div>
+                </div>
+
+                <!-- Simple tagline -->
+                <p class="animate-in delay-2" style="margin-top: 60px; font-size: 18px; color: var(--text-secondary);">Test. Iterate. Refine.</p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Slide Management
+        const slides = document.querySelectorAll('.slide');
+        const chapterBtns = document.querySelectorAll('.nav-chapter-btn');
+        const currentSlideEl = document.getElementById('currentSlide');
+        const totalSlidesEl = document.getElementById('totalSlides');
+        
+        let currentIndex = 0;
+        const totalSlides = slides.length;
+        
+        totalSlidesEl.textContent = totalSlides;
+
+        function updateSlide(index) {
+            // Clamp index
+            if (index < 0) index = 0;
+            if (index >= totalSlides) index = totalSlides - 1;
+            
+            currentIndex = index;
+            
+            // Update slides
+            slides.forEach((slide, i) => {
+                slide.classList.remove('active');
+                if (i === index) {
+                    slide.classList.add('active');
+                }
+            });
+            
+            // Update counter
+            currentSlideEl.textContent = index + 1;
+            
+            // Update chapter navigation
+            const currentChapter = slides[index].dataset.chapter;
+            chapterBtns.forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.chapter === currentChapter) {
+                    btn.classList.add('active');
+                }
+            });
+        }
+
+        function nextSlide() {
+            updateSlide(currentIndex + 1);
+        }
+
+        function prevSlide() {
+            updateSlide(currentIndex - 1);
+        }
+
+        function goToChapter(chapter) {
+            const chapterSlide = Array.from(slides).findIndex(s => s.dataset.chapter === chapter);
+            if (chapterSlide !== -1) {
+                updateSlide(chapterSlide);
+            }
+        }
+
+        // Keyboard navigation only
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ') {
+                e.preventDefault();
+                nextSlide();
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                prevSlide();
+            }
+        });
+
+        // Chapter navigation clicks
+        chapterBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                goToChapter(btn.dataset.chapter);
+            });
+        });
+
+        // Initialize
+        updateSlide(0);
+    </script>
+</body>
+</html>
